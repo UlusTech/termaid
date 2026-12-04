@@ -212,14 +212,14 @@ def _main(argv: list[str] | None) -> int:
     parser.add_argument(
         "--padding-x",
         type=int,
-        default=4,
-        help="Horizontal padding inside node boxes (default: 4)",
+        default=None,
+        help="Horizontal padding inside node boxes (default: 2, or TERMAID_PADDING_X)",
     )
     parser.add_argument(
         "--padding-y",
         type=int,
-        default=2,
-        help="Vertical padding inside node boxes (default: 2)",
+        default=None,
+        help="Vertical padding inside node boxes (default: 0, or TERMAID_PADDING_Y)",
     )
     parser.add_argument(
         "--arrow-style",
@@ -230,8 +230,9 @@ def _main(argv: list[str] | None) -> int:
     parser.add_argument(
         "--gap",
         type=int,
-        default=4,
-        help="Space between nodes (default: 4). Use 1 or 2 for compact diagrams.",
+        default=None,
+        help="Space between nodes (default: 2, or TERMAID_GAP). "
+        "A '%%%% termaid: gap=4 padding-x=4' line in the diagram overrides all three.",
     )
     parser.add_argument(
         "--width",
@@ -355,7 +356,7 @@ def _main(argv: list[str] | None) -> int:
 
     if args.claude_hook:
         from .claude_hook import run_claude_hook
-        return run_claude_hook(width=args.width, use_ascii=args.ascii)
+        return run_claude_hook(width=args.width, use_ascii=args.ascii, spacing=_spacing_flags(args))
 
     if args.themes:
         return _list_themes()
@@ -364,7 +365,7 @@ def _main(argv: list[str] | None) -> int:
         return _list_arrow_styles()
 
     for flag, value in (("--padding-x", args.padding_x), ("--padding-y", args.padding_y), ("--gap", args.gap)):
-        if value < 0:
+        if value is not None and value < 0:
             return _report(args, "invalid_arguments", f"{flag} must not be negative.", exit_code=2)
 
     if args.width is not None and args.width < 1:
@@ -497,8 +498,29 @@ def _check_output(text: str, args: argparse.Namespace) -> int | None:
     return None
 
 
+def _spacing_flags(args: argparse.Namespace) -> dict[str, int | None]:
+    """The spacing flags as given; None where a flag was left out."""
+    return {"padding_x": args.padding_x, "padding_y": args.padding_y, "gap": args.gap}
+
+
+def _with_spacing(source: str, args: argparse.Namespace) -> tuple[str, argparse.Namespace]:
+    """The source to draw and a copy of *args* with the spacing to draw it with.
+
+    Spacing comes from the defaults, the environment, the flags and the
+    diagram's own ``%% termaid:`` comment, in rising order. Ignored values
+    are reported as warnings.
+    """
+    from .spacing import resolve
+
+    spacing, source, problems = resolve(source, _spacing_flags(args))
+    for problem in problems:
+        _report(args, "invalid_option", problem, exit_code=0, severity="warning")
+    return source, argparse.Namespace(**{**vars(args), **spacing})
+
+
 def _render_one(source: str, args: argparse.Namespace, render_fn, target_width: int | None):
     """Render one diagram with the CLI's options, fitted to target_width."""
+    source, args = _with_spacing(source, args)
     if args.show_ids:
         source = _apply_show_ids(source)
     result = render_fn(
@@ -577,6 +599,7 @@ def _indent(result, indent: str):
 
 def _run_tui(source: str, args: argparse.Namespace) -> int:
     """Launch the TUI viewer."""
+    source, args = _with_spacing(source, args)
     try:
         from rich.text import Text
         from textual.app import App, ComposeResult

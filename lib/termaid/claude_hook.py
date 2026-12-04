@@ -84,9 +84,12 @@ class StreamRenderer:
         carry: str = "",
         other_fence: str = "",
         released: bool = False,
+        spacing: dict[str, int | None] | None = None,
     ) -> None:
         self.width = width
         self.use_ascii = use_ascii
+        # Spacing given on the command line; a diagram's own comment overrides it.
+        self.spacing = spacing or {}
         # Fence state, kept simple so it survives a round trip through JSON.
         self.fence = fence              # the opening fence's characters, "" when outside
         self.indent = indent
@@ -194,9 +197,14 @@ class StreamRenderer:
     def _draw(self, diagram: Diagram, deadline: float) -> list[str] | None:
         """Render one diagram before ``deadline``, or None when it cannot be drawn."""
         from . import _layout_width, render
+        from .spacing import resolve
 
         indent = diagram.indent
         source = "\n".join(unfence(raw, indent).rstrip("\r") for raw in diagram.held[1:-1])
+        try:
+            spacing, source, _ = resolve(source, self.spacing)
+        except Exception:
+            return None
         if not source.strip() or time.monotonic() >= deadline:
             return None
         width = self.width
@@ -210,9 +218,11 @@ class StreamRenderer:
 
         def run() -> None:
             try:
-                draw = partial(render, source, use_ascii=self.use_ascii)
-                measure = partial(_layout_width, source)
-                result.append(fit_to_width(draw, draw(), width, measure=measure))
+                draw = partial(render, source, use_ascii=self.use_ascii, **spacing)
+                measure = partial(_layout_width, source, **spacing)
+                result.append(fit_to_width(
+                    draw, draw(), width, gap=spacing["gap"], padding_x=spacing["padding_x"], measure=measure,
+                ))
             except Exception:
                 pass
 
@@ -364,7 +374,14 @@ def _write_state(path: str, data: str) -> None:
         raise
 
 
-def run_claude_hook(stdin=None, stdout=None, *, width: int | None = None, use_ascii: bool = False) -> int:
+def run_claude_hook(
+    stdin=None,
+    stdout=None,
+    *,
+    width: int | None = None,
+    use_ascii: bool = False,
+    spacing: dict[str, int | None] | None = None,
+) -> int:
     """Handle one MessageDisplay call: read the batch, print the replacement.
 
     State is kept per ``message_id`` in a private folder under the temp
@@ -393,7 +410,7 @@ def run_claude_hook(stdin=None, stdout=None, *, width: int | None = None, use_as
     # Without a message_id there is nowhere to keep held lines for the next batch.
     final = bool(event.get("final", True)) or not message_id
 
-    renderer = StreamRenderer(width=width, use_ascii=use_ascii)
+    renderer = StreamRenderer(width=width, use_ascii=use_ascii, spacing=spacing)
     path = None
     if message_id:
         folder = _state_dir()
