@@ -319,7 +319,9 @@ class TestShowIds:
         mmd.write_text(source)
         out = tmp_path / "out.txt"
         assert main([str(mmd), "--show-ids", "-o", str(out)]) == 0
-        assert out.read_text(encoding="utf-8").strip("\n") == render(source).strip("\n")
+        from termaid.spacing import DEFAULTS
+
+        assert out.read_text(encoding="utf-8").strip("\n") == render(source, **DEFAULTS).strip("\n")
 
 
 class TestThemeOptionInteractions:
@@ -371,7 +373,7 @@ class TestThemeOptionInteractions:
         assert _strip_ansi(run("--theme", "default")) == plain
 
     def test_theme_respects_width(self, tmp_path: Path):
-        source = "graph LR\n  A[aaaa] --> B[bbbb] --> C[cccc] --> D[dddd]"
+        source = "graph LR\n  A[aaaa] --> B[bbbb] --> C[cccc] --> D[dddd] --> E[eeee] --> F[ffff]"
         full = self._render_to_file(tmp_path, source, [], "full.txt")
         fitted = self._render_to_file(tmp_path, source, ["--width", "40"], "fitted.txt")
         def max_width(text: str) -> int:

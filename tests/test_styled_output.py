@@ -8,6 +8,7 @@ import pytest
 
 from termaid import render, render_styled
 from termaid.cli import _DEMO_SOURCES, main
+from termaid.spacing import DEFAULTS
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -113,21 +114,21 @@ class TestCli:
         code, captured = self._run(tmp_path, capsys, "graph LR\n  A --> B")
         assert code == 0
         assert captured.out.count("\n") == 1
-        assert json.loads(captured.out) == render_styled("graph LR\n  A --> B")
+        assert json.loads(captured.out) == render_styled("graph LR\n  A --> B", **DEFAULTS)
 
     def test_writes_output_file(self, tmp_path: Path, capsys):
         out = tmp_path / "out.json"
         code, captured = self._run(tmp_path, capsys, "graph LR\n  A --> B", "-o", str(out))
         assert code == 0
         assert captured.out == ""
-        assert json.loads(out.read_text(encoding="utf-8")) == render_styled("graph LR\n  A --> B")
+        assert json.loads(out.read_text(encoding="utf-8")) == render_styled("graph LR\n  A --> B", **DEFAULTS)
 
     def test_theme_is_ignored(self, tmp_path: Path, capsys, monkeypatch):
         monkeypatch.delenv("NO_COLOR", raising=False)
         code, captured = self._run(tmp_path, capsys, "graph LR\n  A --> B", "--theme", "neon")
         assert code == 0
         assert "\x1b" not in captured.out
-        assert json.loads(captured.out) == render_styled("graph LR\n  A --> B")
+        assert json.loads(captured.out) == render_styled("graph LR\n  A --> B", **DEFAULTS)
 
     def test_width_fits_like_text(self, tmp_path: Path, capsys):
         mmd = tmp_path / "d.mmd"

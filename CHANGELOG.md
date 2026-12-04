@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0+ulus.1 (UlusTech fork)
+
+### Added
+- Spacing can be set per diagram with a `%% termaid: padding-x=2 padding-x=4 gap=4` comment, and for every diagram with the `TERMAID_PADDING_X`, `TERMAID_PADDING_Y` and `TERMAID_GAP` environment variables. A diagram's comment overrides the flags, which override the environment. The Claude Code hook reads both
+
+### Behavior changes
+- The command line tool and the Claude Code hook draw compact by default: `padding-x` 2, `padding-y` 0, `gap` 2, where they were 4, 2 and 4. The Python API keeps the old defaults
+- The Claude Code plugin installs from UlusTech/termaid
+
 ## 0.15.0 (2026-12-04)
 
 ### Added

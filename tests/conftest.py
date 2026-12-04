@@ -22,6 +22,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_spacing_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep a user's TERMAID_* spacing settings out of the tests."""
+    for var in ("TERMAID_PADDING_X", "TERMAID_PADDING_Y", "TERMAID_GAP"):
+        monkeypatch.delenv(var, raising=False)
+
+
 @pytest.fixture
 def update_snapshots(request: pytest.FixtureRequest) -> bool:
     return request.config.getoption("--update-snapshots")

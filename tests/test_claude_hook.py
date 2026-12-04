@@ -285,8 +285,11 @@ def test_hook_routes_only_the_drawings_that_may_fit(tmp_path, monkeypatch):
     out = _run(_fenced(LOOPS_BACK), width=100, message_id="m", index=0, final=True)
     # Drawing every candidate the fit tries routed this diagram 26 times.
     assert len(passes) <= 8
-    draw = partial(render, LOOPS_BACK)
-    assert out == "Before\n```\n" + fit_to_width(draw, draw(), 100) + "\n```\nAfter\n"
+    from termaid.spacing import DEFAULTS
+
+    draw = partial(render, LOOPS_BACK, **DEFAULTS)
+    fitted = fit_to_width(draw, draw(), 100, gap=DEFAULTS["gap"], padding_x=DEFAULTS["padding_x"])
+    assert out == "Before\n```\n" + fitted + "\n```\nAfter\n"
 
 
 def test_hook_ignores_bad_input():
@@ -473,7 +476,7 @@ def test_a_batch_that_starts_after_the_wait_leaves_the_fences_balanced(tmp_path,
         assert word in text
     assert text.index("Intro") < text.index("After") < text.index("end")
     for a, b in (("A", "B"), ("C", "D")):
-        drawn = f"│  {a}  ├" in text
+        drawn = f"│ {a} ├" in text
         written = f"```mermaid\ngraph LR\n  {a} --> {b}\n```" in text
         assert drawn or written, text
 

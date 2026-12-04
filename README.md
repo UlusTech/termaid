@@ -8,6 +8,12 @@
 
 **[Try it online at termaid.com](https://termaid.com)**
 
+> **UlusTech fork.** This is [fasouto/termaid](https://github.com/fasouto/termaid) with compact
+> drawings by default and spacing you can set per diagram, from the environment or by flag. See
+> [Spacing](#spacing). Install the Claude Code plugin with
+> `/plugin marketplace add UlusTech/termaid` and `/plugin install termaid@termaid`, and the
+> command line tool with `uv tool install git+https://github.com/UlusTech/termaid`.
+
 ## Features
 
 - **Draws the Mermaid diagrams in Claude Code's replies as they stream** ([setup](#claude-code-plugin)). It also draws the Mermaid blocks in Markdown files
@@ -43,7 +49,8 @@ uvx termaid diagram.mmd
 The plugin carries its own copy of termaid. It needs Python 3.9 or later as `python3` or `python`, which macOS and most Linux systems already have. Run this in Claude Code 2.1.275 or later:
 
 ```
-/plugin install termaid --marketplace fasouto/termaid
+/plugin marketplace add UlusTech/termaid
+/plugin install termaid@termaid
 ```
 
 Claude Code then draws the Mermaid diagrams in Claude's replies. Ask for a diagram in plain words, for example:
@@ -614,9 +621,9 @@ edge or message whose target hasn't arrived yet is left out until it has.
 | `--theme NAME` | Color theme (requires `pip install termaid[rich]`). Use `--themes` to list |
 | `--themes` | List all available color themes |
 | `--demo [TYPE]` | Render sample diagrams (`all`, `flowchart`, `sequence`, `mindmap`, etc.) |
-| `--padding-x N` | Horizontal padding inside boxes (default: 4) |
-| `--padding-y N` | Vertical padding inside boxes (default: 2) |
-| `--gap N` | Space between nodes (default: 4). Use `1` or `2` for compact diagrams |
+| `--padding-x N` | Horizontal padding inside boxes (default: 2; see [Spacing](#spacing)) |
+| `--padding-y N` | Vertical padding inside boxes (default: 0) |
+| `--gap N` | Space between nodes (default: 2) |
 | `--arrow-style STYLE` | Arrowheads: `pointer` (default, `► ◄ ▼ ▲`), `triangle` (`▶ ◀ ▼ ▲`) or `outline` (`▷ ◁ ▽ △`). Also `arrow_style=` in `render()`, `render_rich()`, `render_styled()` and `MermaidWidget` |
 | `--arrow-styles` | List the arrowhead styles |
 | `--inline-edge-labels` | Attach flowchart labels directly to their edges |
@@ -699,11 +706,11 @@ them as drawings instead of code fences, and Claude still sees the Mermaid sourc
 On Claude Code 2.1.275 or later, install it with one command:
 
 ```
-/plugin install termaid --marketplace fasouto/termaid
+/plugin marketplace add UlusTech/termaid
+/plugin install termaid@termaid
 ```
 
-On older versions, add the marketplace first with `/plugin marketplace add fasouto/termaid`
-and then `/plugin install termaid@termaid`. The plugin carries its own copy of termaid
+The plugin carries its own copy of termaid
 and needs Python 3.9 or later as `python3` or `python`, which macOS and most Linux systems already
 have. It adds:
 
@@ -731,6 +738,30 @@ For headless use, pipe the reply through `termaid --markdown`:
 ```
 claude -p "draw the login flow as a mermaid sequence diagram" | termaid --markdown
 ```
+
+## Spacing
+
+Drawings are compact by default: `padding-x` 2, `padding-y` 0 and `gap` 2. Four places
+can change that, each overriding the one before it:
+
+1. the defaults;
+2. the environment: `TERMAID_PADDING_X`, `TERMAID_PADDING_Y` and `TERMAID_GAP`. This is how
+   to set the Claude Code hook's spacing, for example in the `env` block of
+   `~/.claude/settings.json`;
+3. the `--padding-x`, `--padding-y` and `--gap` flags;
+4. a comment in the diagram itself:
+
+```mermaid
+flowchart TD
+  %% termaid: padding-x=4 gap=4
+  A[Roomy] --> B[Boxes]
+```
+
+Mermaid reads `%%` lines as comments, so the diagram still draws everywhere else. Comment and
+environment values are whole numbers from 0 to 16; an odd `padding-y` sets the label off
+center. A bad value is skipped, with a warning on the command line.
+Fitting to the terminal width still narrows the gap and padding when a diagram does not fit.
+The Python API (`render()` and the rest) keeps the original defaults of 4, 2 and 4.
 
 ## Editor and tool integration
 
@@ -766,7 +797,8 @@ $ termaid --diagnostics-format json --width 0 diagram.mmd
 
 Codes: `input_missing`, `input_empty`, `invalid_arguments`,
 `input_conversion_failed`, `dependency_missing`, `render_failed`,
-`render_empty`, `output_write_failed`, `width_exceeded`, `height_exceeded`.
+`render_empty`, `output_write_failed`, `width_exceeded`, `height_exceeded`,
+`invalid_option` (a bad spacing value, a warning).
 With `--width` alone, `width_exceeded` is a warning with status 0 and the
 actual and target widths in `details`. With `--strict-width` it is an error.
 
