@@ -1,15 +1,15 @@
 {
   "name": "termaid",
-  "owner": { "name": "Fabio Souto" },
+  "owner": { "name": "UlusTech", "url": "https://github.com/UlusTech" },
   "description": "termaid: Mermaid diagrams drawn in the terminal, inside Claude Code",
   "plugins": [
     {
       "name": "termaid",
-      "source": { "source": "github", "repo": "fasouto/termaid", "ref": "claude-plugin" },
+      "source": { "source": "github", "repo": "UlusTech/termaid", "ref": "claude-plugin" },
       "description": "Draw the Mermaid diagrams in Claude's replies right in the terminal",
       "author": { "name": "Fabio Souto", "url": "https://github.com/fasouto" },
       "homepage": "https://termaid.com",
-      "repository": "https://github.com/fasouto/termaid",
+      "repository": "https://github.com/UlusTech/termaid",
       "license": "MIT",
       "keywords": ["mermaid", "diagrams", "terminal", "ascii", "unicode"]
     }
