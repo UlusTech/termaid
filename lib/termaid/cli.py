@@ -72,18 +72,11 @@ def _auto_fit(
     source: str,
     args: argparse.Namespace,
     render_fn,
-    target_width: int | None = None,
+    target_width: int | None,
 ):
-    """Fit the diagram to the target width, warning when it still does not fit.
-
-    target_width: explicit width limit (from --width), or None to use
-    terminal width.  Disabled when --no-auto-fit is set or output is
-    not a terminal (unless --width is explicitly given).
-    """
+    """Fit the diagram to the target width, or get as close as it can. None is no limit."""
     if target_width is None:
-        if args.no_auto_fit or not sys.stdout.isatty():
-            return result
-        target_width = shutil.get_terminal_size().columns
+        return result
 
     def render(**overrides):
         return render_fn(
@@ -99,14 +92,31 @@ def _auto_fit(
     from . import _layout_width
 
     def measure(**overrides):
-        return _layout_width(source, padding_y=args.padding_y, **overrides)
+        return _layout_width(
+            source, padding_y=args.padding_y, inline_edge_labels=args.inline_edge_labels, **overrides,
+        )
 
-    result = fit_to_width(
+    return fit_to_width(
         render, result, target_width, gap=args.gap, padding_x=args.padding_x, plain=_plain, measure=measure,
     )
 
+
+def _fit_width(args: argparse.Namespace, target_width: int | None) -> int | None:
+    """The width to fit a drawing to: the one given with --width, else the terminal's.
+
+    None, no limit, when --no-auto-fit is set or the output is not a terminal.
+    """
+    if target_width is not None:
+        return target_width
+    if args.no_auto_fit or not sys.stdout.isatty():
+        return None
+    return shutil.get_terminal_size().columns
+
+
+def _warn_if_wide(result, args: argparse.Namespace, target_width: int | None) -> None:
+    """Warn about a drawing that still does not fit. --strict-width reports it as an error instead."""
     actual_width = max_line_width(_plain(result))
-    if actual_width > target_width and not args.strict_width:
+    if target_width is not None and actual_width > target_width and not args.strict_width:
         _report(
             args,
             "width_exceeded",
@@ -118,7 +128,16 @@ def _auto_fit(
             max_width=target_width,
         )
 
-    return result
+
+def _as_result(text: str, like):
+    """Mermaid's plain drawing as the kind of result *like* is."""
+    if isinstance(like, dict):
+        rows = text.split("\n")
+        return {**like, "lines": [[{"text": row, "style": "default"}] if row else [] for row in rows]}
+    if isinstance(like, str):
+        return text
+    from rich.text import Text
+    return Text(text)
 
 
 def _read_source(args: argparse.Namespace) -> str | None:
@@ -150,10 +169,26 @@ def _read_source(args: argparse.Namespace) -> str | None:
         return None
 
 
-def _why_empty(source: str) -> str:
+def _problem(source: str) -> str | None:
+    """Why neither termaid nor Mermaid draws *source*, or None when neither says.
+
+    Mermaid's reason names the line and column, so it goes first.
+    """
     from . import type_problem
+    from .mermaid_js import NEEDS_NODE, draw
+    from .spacing import engine
 
     problem = type_problem(source)
+    if engine(source) == "termaid":
+        return problem
+    reason = draw(source).problem
+    if problem and NEEDS_NODE in reason:
+        return f"{problem} {reason}"
+    return reason or problem
+
+
+def _why_empty(source: str) -> str:
+    problem = _problem(source)
     return "nothing to draw" if problem is None else problem[0].lower() + problem[1:].rstrip(".")
 
 
@@ -277,8 +312,10 @@ def _main(argv: list[str] | None) -> int:
     )
     parser.add_argument(
         "--inline-edge-labels",
-        action="store_true",
-        help="Attach labels directly to their edges",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Write each flowchart edge label into a gap of its own line, as in ──yes──► "
+             "(default). --no-inline-edge-labels puts labels beside their lines instead.",
     )
     parser.add_argument(
         "--format",
@@ -432,8 +469,7 @@ def _main(argv: list[str] | None) -> int:
         else:
             result = _render_one(source, args, render_fn, target_width=args.width)
             if not _plain(result).strip():
-                from . import type_problem
-                return _report(args, "render_empty", type_problem(source) or "Input produced no renderable diagram.")
+                return _report(args, "render_empty", _problem(source) or "Input produced no renderable diagram.")
 
         failed = _check_output(_plain(result), args)
         if failed is not None:
@@ -518,8 +554,19 @@ def _with_spacing(source: str, args: argparse.Namespace) -> tuple[str, argparse.
     return source, argparse.Namespace(**{**vars(args), **spacing})
 
 
-def _render_one(source: str, args: argparse.Namespace, render_fn, target_width: int | None):
-    """Render one diagram with the CLI's options, fitted to target_width."""
+def _render_one(
+    source: str, args: argparse.Namespace, render_fn, target_width: int | None, line: int | None = None,
+):
+    """Render one diagram with the CLI's options, fitted to target_width.
+
+    Mermaid's own renderer draws it where termaid falls short. What
+    termaid's parser left out or changed is reported as warnings; *line* is
+    where the diagram starts in a Markdown document.
+    """
+    from .mermaid_js import redraw
+    from .spacing import engine
+
+    chosen = engine(source)
     source, args = _with_spacing(source, args)
     if args.show_ids:
         source = _apply_show_ids(source)
@@ -533,7 +580,29 @@ def _render_one(source: str, args: argparse.Namespace, render_fn, target_width: 
         inline_edge_labels=args.inline_edge_labels,
         arrow_style=args.arrow_style,
     )
-    return _auto_fit(result, source, args, render_fn=render_fn, target_width=target_width)
+    width = _fit_width(args, target_width)
+    result = _auto_fit(result, source, args, render_fn, width)
+    better = redraw(source, _plain(result), width, engine=chosen, use_ascii=args.ascii)
+    if better is None:
+        _report_warnings(source, args, line)
+    else:
+        result = _as_result(better, result)
+    _warn_if_wide(result, args, width)
+    return result
+
+
+def _report_warnings(source: str, args: argparse.Namespace, line: int | None) -> None:
+    """Report what termaid's parser left out of the drawing or changed."""
+    from . import _warnings
+
+    for warning in _warnings(source):
+        if line is None:
+            _report(args, "diagram_warning", warning, exit_code=0, severity="warning")
+        else:
+            _report(
+                args, "diagram_warning", f"diagram at line {line}: {warning}",
+                exit_code=0, severity="warning", line=line,
+            )
 
 
 def _render_markdown(text: str, args: argparse.Namespace, render_fn, use_color: bool):
@@ -561,7 +630,7 @@ def _render_markdown(text: str, args: argparse.Namespace, render_fn, use_color: 
             continue
         target = None if width is None else max(width - display_width(seg.indent), 1)
         try:
-            drawn = _render_one(seg.text, args, render_fn, target)
+            drawn = _render_one(seg.text, args, render_fn, target, seg.line)
         except Exception as e:
             failure = ("render_failed", str(e))
         else:

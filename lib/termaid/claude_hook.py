@@ -85,6 +85,7 @@ class StreamRenderer:
         other_fence: str = "",
         released: bool = False,
         spacing: dict[str, int | None] | None = None,
+        continued: bool = False,
     ) -> None:
         self.width = width
         self.use_ascii = use_ascii
@@ -99,6 +100,9 @@ class StreamRenderer:
         # other_fence is a Mermaid block too long to hold. It may never close,
         # so a new Mermaid fence ends it, which CommonMark would not do.
         self.released = released
+        # The start of the current line was shown before its end arrived, as
+        # a line too long to hold is; the rest of it is passed through.
+        self.continued = continued
         self.held_size = sum(len(line) + 1 for line in self.held)  # held's characters, line breaks included
 
     def feed(self, text: str, final: bool = False) -> str:
@@ -112,6 +116,10 @@ class StreamRenderer:
         parts: list[str | Diagram] = []
         text = self.carry + text
         self.carry = ""
+        if self.continued:
+            rest, newline, text = text.partition("\n")
+            parts.append(rest + newline)
+            self.continued = not newline
         lines = text.split("\n")
         tail = lines.pop()  # "" when the text ended on a newline
         if tail and final:
@@ -120,6 +128,13 @@ class StreamRenderer:
             self.carry = tail
         for line in lines:
             parts.extend(self._line(line))
+        if self.held_size + len(self.carry) > _MAX_HELD_CHARS:
+            # A line with no end yet is bounded like a held block: what is
+            # held is shown as written, and the rest of the line follows.
+            if self.fence:
+                parts.extend(self._release())
+            parts.append(self.carry)
+            self.carry, self.continued = "", True
         if final:
             if self.fence:
                 # Message ended inside a fence: show it as Claude wrote it
@@ -152,11 +167,7 @@ class StreamRenderer:
             self.held_size += len(line) + 1
             if not closes_fence(inner, self.fence):
                 if self.held_size > _MAX_HELD_CHARS:
-                    # The rest of the block passes through as written, up to its own closing fence.
-                    held, self.released = self.held, True
-                    self.other_fence = ">" * self.indent.count(">") + self.fence
-                    self._reset()
-                    return [held_line + "\n" for held_line in held]
+                    return self._release()
                 return []
             diagram = Diagram(self.held, self.indent)
             self._reset()
@@ -184,6 +195,13 @@ class StreamRenderer:
             self.other_fence = ">" * match.group("indent").count(">") + match.group("fence")
         return [line + "\n"]
 
+    def _release(self) -> list[str | Diagram]:
+        """Show the held block as written; the rest of it passes through, up to its own closing fence."""
+        held, self.released = self.held, True
+        self.other_fence = ">" * self.indent.count(">") + self.fence
+        self._reset()
+        return [held_line + "\n" for held_line in held]
+
     def _reset(self) -> None:
         self.fence = ""
         self.indent = ""
@@ -197,11 +215,13 @@ class StreamRenderer:
     def _draw(self, diagram: Diagram, deadline: float) -> list[str] | None:
         """Render one diagram before ``deadline``, or None when it cannot be drawn."""
         from . import _layout_width, render
-        from .spacing import resolve
+        from .mermaid_js import redraw
+        from .spacing import engine, resolve
 
         indent = diagram.indent
         source = "\n".join(unfence(raw, indent).rstrip("\r") for raw in diagram.held[1:-1])
         try:
+            chosen = engine(source)
             spacing, source, _ = resolve(source, self.spacing)
         except Exception:
             return None
@@ -224,14 +244,23 @@ class StreamRenderer:
                     draw, draw(), width, gap=spacing["gap"], padding_x=spacing["padding_x"], measure=measure,
                 ))
             except Exception:
-                pass
+                result.append("")
+            try:
+                better = redraw(
+                    source, result[0], width, engine=chosen, use_ascii=self.use_ascii,
+                    seconds=deadline - time.monotonic() - 0.1,
+                )
+            except Exception:
+                better = None
+            if better is not None:
+                result.append(better)
 
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
         worker.join(deadline - time.monotonic())
         if not result:
             return None
-        text = result[0]
+        text = result[-1]
         # A drawing wider than the pane wraps into a garble; the source reads better.
         if not text.strip() or (known and max_line_width(text) > width):
             return None
@@ -246,6 +275,7 @@ class StreamRenderer:
         return json.dumps({
             "fence": self.fence, "indent": self.indent, "held": self.held,
             "carry": self.carry, "other_fence": self.other_fence, "released": self.released,
+            "continued": self.continued,
         })
 
     def load(self, data: str) -> None:
@@ -263,6 +293,7 @@ class StreamRenderer:
         self.carry = saved.get("carry", "")
         self.other_fence = saved.get("other_fence", "")
         self.released = saved.get("released") is True
+        self.continued = saved.get("continued") is True
 
 
 def _is_mermaid(match: re.Match) -> bool:

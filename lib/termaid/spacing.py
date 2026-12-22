@@ -12,6 +12,10 @@ The values come from four places, each overriding the one before it:
 
 Mermaid reads ``%%`` lines as comments, so the diagram stays valid Mermaid.
 The comment line is blanked before the diagram is drawn.
+
+The same comment, or ``TERMAID_ENGINE``, picks who draws: ``engine=mermaid``
+for Mermaid's own renderer, ``engine=termaid`` for termaid alone, or ``auto``,
+the default, for termaid with Mermaid where termaid falls short.
 """
 from __future__ import annotations
 
@@ -21,6 +25,8 @@ from collections.abc import Mapping
 
 DEFAULTS = {"padding_x": 2, "padding_y": 0, "gap": 2}
 ENV_VARS = {"padding_x": "TERMAID_PADDING_X", "padding_y": "TERMAID_PADDING_Y", "gap": "TERMAID_GAP"}
+ENGINES = ("auto", "termaid", "mermaid")
+ENGINE_VAR = "TERMAID_ENGINE"
 # A drawing with huge spacing takes long to route and is never what anyone means.
 MAX_VALUE = 16
 
@@ -41,8 +47,23 @@ def _option_key(name: str) -> str | None:
     return key if key in DEFAULTS else None
 
 
+def _engine_value(text: str) -> str | None:
+    text = text.strip().lower()
+    return text if text in ENGINES else None
+
+
+def engine(source: str, environ: Mapping[str, str] | None = None) -> str:
+    """Who draws *source*, before its comment is blanked: one of ENGINES."""
+    environ = os.environ if environ is None else environ
+    chosen = _engine_value(environ.get(ENGINE_VAR, "")) or "auto"
+    for match in _COMMENT.finditer(source):
+        for raw in re.findall(r"(?:^|[\s,])engine=([^\s,]*)", match.group("options"), re.I):
+            chosen = _engine_value(raw) or chosen
+    return chosen
+
+
 def from_env(environ: Mapping[str, str] | None = None) -> tuple[dict[str, int], list[str]]:
-    """Spacing set by the environment, and a note for each value it ignores."""
+    """Spacing set by the environment, and a note for each value it ignores, TERMAID_ENGINE's included."""
     environ = os.environ if environ is None else environ
     values, problems = {}, []
     for key, var in ENV_VARS.items():
@@ -54,6 +75,9 @@ def from_env(environ: Mapping[str, str] | None = None) -> tuple[dict[str, int], 
             problems.append(f"{var}={raw} ignored: use a whole number from 0 to {MAX_VALUE}")
         else:
             values[key] = value
+    chosen = environ.get(ENGINE_VAR, "").strip()
+    if chosen and _engine_value(chosen) is None:
+        problems.append(f"{ENGINE_VAR}={chosen} ignored: use {', '.join(ENGINES)}")
     return values, problems
 
 
@@ -66,10 +90,14 @@ def from_comment(source: str) -> tuple[dict[str, int], str, list[str]]:
             if not token:
                 continue
             name, sep, raw = token.partition("=")
+            if name.lower() == "engine":
+                if _engine_value(raw) is None:
+                    problems.append(f"termaid option '{token}' ignored: use engine={', engine='.join(ENGINES)}")
+                continue
             key = _option_key(name)
             value = _parse_value(raw) if sep else None
             if key is None:
-                problems.append(f"unknown termaid option '{name}': use padding-x, padding-y or gap")
+                problems.append(f"unknown termaid option '{name}': use padding-x, padding-y, gap or engine")
             elif value is None:
                 problems.append(f"termaid option '{token}' ignored: use a whole number from 0 to {MAX_VALUE}")
             else:
