@@ -12,15 +12,17 @@ from tests.conftest import find_box
 
 def subgraph_box(lines: list[str], title: str) -> tuple[int, int, int, int]:
     """(top, bottom, left, right) of the subgraph box whose title row reads
-    ``│ title``. The borders are followed through the ``┼`` and tees that
-    edges leave where they cross them, and a line that joins the bottom
-    border at its corner turns ``└`` into ``┴``."""
-    pattern = re.compile(r"│ " + re.escape(title) + r"( |│|$)")
+    ``│ title``, or ``│ │ title`` where an edge crosses the row before it.
+    The borders are followed through the ``┼`` and tees that edges leave
+    where they cross them, and a line that joins the bottom border at its
+    corner turns ``└`` into ``┴``."""
+    pattern = re.compile(r"[│┆┃] " + re.escape(title) + r"( |│|$)")
     found = [(i, m.start()) for i, line in enumerate(lines) for m in [pattern.search(line)] if m]
     assert found, f"No subgraph titled {title!r}:\n" + "\n".join(lines)
-    row, left = found[0]
+    row, at = found[0]
     top = row - 1
-    assert lines[top][left] == "┌", f"{title!r} has no top-left corner:\n" + "\n".join(lines)
+    left = lines[top].rfind("┌", 0, at + 1)
+    assert left >= 0, f"{title!r} has no top-left corner:\n" + "\n".join(lines)
     right = left + 1
     while lines[top][right] != "┐":
         assert lines[top][right] in "─┬┴┼", f"{title!r} top border is broken:\n" + "\n".join(lines)
@@ -120,13 +122,15 @@ class TestTitleWiderThanContents:
         plain = render(src.replace("Payment processing service", "Pay"))
         assert len(out.split("\n")[0]) <= max(map(len, plain.split("\n"))), out
 
-    @pytest.mark.parametrize("d", ["TD", "BT"])
-    def test_node_beside_stays_outside(self, d):
+    # In TD the edge into pay crosses the title row, so the title keeps to
+    # the room right of it.
+    @pytest.mark.parametrize("d,title", [("TD", "Paymen…"), ("BT", "Payment proce…")])
+    def test_node_beside_stays_outside(self, d, title):
         src = (
             f"flowchart {d}\n  start --> pay & audit\n"
             "  subgraph A [Payment processing service]\n    pay\n  end\n"
         )
-        assert_subgraphs(render(src), {"Payment proce…": ["pay"]}, outside=["start", "audit"])
+        assert_subgraphs(render(src), {title: ["pay"]}, outside=["start", "audit"])
 
     def test_next_subgraph_stays_apart(self):
         src = (
@@ -201,3 +205,115 @@ class TestOutsideNodeBetweenMembers:
         for title in ("Outer", "Server"):
             assert not _touch(client, subgraph_box(lines, title)), out
 
+
+class TestTitleRowCrossedAsDrawn:
+    """A box widens for its title where lines cross the title row as they
+    are drawn, not only where they were foreseen to meet its nodes."""
+
+    def test_lines_into_one_node_side_by_side(self):
+        src = (
+            "flowchart TD\n  a[Order] -->|card| pay[Pay]\n  a -->|cash| pay\n  a --> pay\n"
+            "  subgraph S [Payment step]\n    pay\n  end\n"
+        )
+        assert "Payment step" in render(src), render(src)
+
+    def test_a_line_that_crosses_the_row_away_from_its_node(self):
+        src = (
+            "flowchart RL\n  n3[[DB]]\n  n5[[End]]\n  n0 <--> n1\n  n0 -->|go| n2\n  n2 --> n3\n"
+            "  n1 <--> n4\n  n3 -.->|send email| n8\n  n4 --> n10\n  n8 --> n11\n  n11 -.-> n5\n"
+            "  subgraph S1 [Group title]\n    n5\n    n8\n    n4\n  end\n"
+        )
+        assert "Group title" in render(src), render(src)
+
+    def test_no_wider_than_the_title_where_no_line_crosses_it(self):
+        src = (
+            "flowchart TD\n  n0 --> n1\n  n0 -->|l2| n2\n  n1 --> n3\n  n3 -->|l4| n4\n  n3 --> n2\n"
+            "  subgraph S0 [A much longer group title]\n    n4\n    n3\n  end\n"
+        )
+        assert "│ A much longer group title │" in render(src), render(src)
+
+
+class TestBoxAroundItsOwnLine:
+    """A box grows over the lane beside its nodes to hold a line of its own
+    that runs there, and so reached the node past that lane."""
+
+    @pytest.mark.parametrize("d", ["TD", "BT", "LR", "RL"])
+    def test_the_node_past_the_lane_stays_outside(self, d):
+        src = (
+            f"flowchart {d}\n  a[Start] --> b[Check]\n  b --> c[Work]\n  b --> d[Done]\n  c --> a\n"
+            "  subgraph Outer\n    subgraph Inner\n      c\n    end\n  end\n"
+        )
+        assert_subgraphs(render(src), {"Outer": ["Work"]}, outside=["Start", "Check", "Done"])
+
+
+class TestNestedSubgraphsStackApart:
+    """A nested subgraph was stacked on its own, apart from the box around
+    it, so another subgraph could land between them and the two outer
+    boxes crossed."""
+
+    @pytest.mark.parametrize("d", ["TD", "BT", "LR"])
+    def test_a_box_linked_from_a_nested_one_stays_apart(self, d):
+        src = (
+            f"flowchart {d}\n"
+            "  subgraph Left\n    subgraph Deep\n      a[Alpha]\n    end\n    c[Gamma]\n  end\n"
+            "  subgraph Right\n    b[Beta]\n    subgraph Low\n      d[Delta]\n    end\n  end\n"
+            "  a --> b\n  b --> d\n  a --> c\n"
+        )
+        assert_subgraphs(render(src), {"Left": ["Alpha", "Gamma"], "Right": ["Beta", "Delta"]})
+
+    @pytest.mark.parametrize("d", ["TD", "LR"])
+    def test_boxes_linked_both_ways_through_nested_ones_stay_apart(self, d):
+        src = (
+            f"flowchart {d}\n"
+            "  subgraph Left\n    a[Alpha]\n    subgraph Deep\n      c[Gamma]\n    end\n  end\n"
+            "  subgraph Right\n    d[Delta]\n    subgraph Low\n      b[Beta]\n    end\n  end\n"
+            "  a --> b\n  b --> c\n  b --> d\n"
+        )
+        assert_subgraphs(render(src), {"Left": ["Alpha", "Gamma"], "Right": ["Beta", "Delta"]})
+
+
+
+def assert_no_line_along(out: str, titles: list[str]) -> None:
+    """Every line that meets the border of a box titled in *titles* crosses
+    it straight, so the border shows only its own lines and ``┼``."""
+    lines = out.split("\n")
+    width = max(map(len, lines))
+    lines = [line.ljust(width) for line in lines]
+    for title in titles:
+        top, bottom, left, right = subgraph_box(lines, title)
+        joined = [
+            (row, col) for row in (top, bottom) for col in range(left + 1, right)
+            if lines[row][col] not in "─┼"
+        ] + [
+            (row, col) for row in range(top + 1, bottom) for col in (left, right)
+            if lines[row][col] not in "│┼"
+        ] + [
+            (row, col) for row in (top, bottom) for col in (left, right)
+            if lines[row][col] not in "┌┐└┘"
+        ]
+        assert not joined, f"A line runs along {title!r} at {joined}:\n{out}"
+
+
+class TestNoLineAlongABorder:
+    """A line crosses a subgraph's border straight, at one cell, and never
+    runs along it: border and line would read as one stroke. A box grew
+    onto a line routed in the lane beside it, a line was routed down the
+    lane a border is drawn in, and an arrival's last turn was moved onto a
+    border."""
+
+    @pytest.mark.parametrize("d", ["TD", "BT", "LR", "RL"])
+    def test_borders_are_crossed_not_followed(self, d):
+        src = (
+            f"flowchart {d}\n"
+            "  subgraph Left\n    a[Alpha]\n    subgraph Deep\n      c[Gamma]\n    end\n  end\n"
+            "  subgraph Right\n    d[Delta]\n    subgraph Low\n      b[Beta]\n    end\n  end\n"
+            "  a --> b\n  b --> c\n  b --> d\n"
+        )
+        assert_no_line_along(render(src), ["Left", "Deep", "Right", "Low"])
+
+    def test_arrivals_into_a_box_turn_off_its_border(self):
+        src = (
+            "flowchart BT\n  n0 --> n2\n  n0 --> n4\n  n3 --> n9\n  n6 --> n2\n  n9 --> n2\n  n8 --> n3\n"
+            "  subgraph S0 [Group title]\n    n2\n  end\n"
+        )
+        assert_no_line_along(render(src), ["Group title"])

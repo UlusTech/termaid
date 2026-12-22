@@ -114,37 +114,29 @@ graph TD
 ```
 
 ```
-┌─────────────┐
-│             │
-│    Start    │
-│             │
-└──────┬──────┘
+  ┌─────────┐
+  │  Start  │
+  └────┬────┘
        │
        │
        ▼
 ┌──────◇──────┐
-│             │
 │  Is valid?  │
-│             │
 └──────◇──────┘
        │
        │
-       ├──────────────────╮No
-    Yes│                  │
-       ▼                  ▼
-╭─────────────╮    ┌─────────────┐
-│             │    │             │
-│   Process   │    │    Error    │
-│             │    │             │
-╰──────┬──────╯    └─────────────┘
+       ├───────No───────╮
+      Yes               │
+       ▼                ▼
+ ╭───────────╮     ┌─────────┐
+ │  Process  │     │  Error  │
+ ╰─────┬─────╯     └─────────┘
        │
        │
        ▼
-╭─────────────╮
-(             )
-(    Done     )
-(             )
-╰─────────────╯
+  ╭────────╮
+  (  Done  )
+  ╰────────╯
 ```
 
 **Node shapes:** rectangle `[text]`, rounded `(text)`, diamond `{text}`, stadium `([text])`, subroutine `[[text]]`, circle `((text))`, double circle `(((text)))`, hexagon `{{text}}`, cylinder `[(text)]`, asymmetric `>text]`, parallelogram `[/text/]`, trapezoid `[/text\]`, and `@{shape}` syntax
@@ -273,43 +265,33 @@ stateDiagram-v2
 ```
 
 ```
-╭───────◯──────╮
-│              │
-│      ●       │
-│              │
-╰───────◯──────╯
+    ╭───◯───╮
+    │   ●   │
+    ╰───◯───╯
         │
         │
         ▼
-╭──────────────╮
-│              │
-│     Idle     │
-│              │
-╰───────┬──────╯
+   ╭────────╮
+   │  Idle  │
+   ╰────┬───╯
         │
-   start│
+      start
         ▼
 ╭──────────────╮
-│              │
 │  Processing  │
-│              │
 ╰───────┬──────╯
         │
-complete│
+    complete
         ▼
-╭──────────────╮
-│              │
-│     Done     │
-│              │
-╰───────┬──────╯
+   ╭────────╮
+   │  Done  │
+   ╰────┬───╯
         │
         │
         ▼
-╭───────◯──────╮
-│              │
-│      ◉       │
-│              │
-╰───────◯──────╯
+    ╭───◯───╮
+    │   ◉   │
+    ╰───◯───╯
 ```
 
 **Features:** `[*]` start/end states, transition labels, `state "name" as alias`, composite states (`state Parent { }`), stereotypes (`<<choice>>`, `<<fork>>`, `<<join>>`)
@@ -347,10 +329,10 @@ gitGraph
 ```
 
 ```
-  main    ───●─────●──────┼──────────────●──────●─
+  main    ───●─────●──────┬──────────────●──────●─
            init  feat     │             fix   merge
                           │                     │
-  develop                 ●───────●─────────────┼
+  develop                 ●───────●─────────────┘
                         dev-1   dev-2
 ```
 
@@ -377,16 +359,16 @@ gantt
 ```
 
 ```
-                                          Project Plan
+                                         Project Plan
 
  Design          │
    Wireframes    │░░░░░░░░░░░░░
    Prototypes    │       ▓▓▓▓▓▓▓▓▓▓▓▓▓
  Development     │
    Frontend      │                    ██████████████████████████████
-   Backend       │              ███████████████████████████████████████████████
-                 └┬─────────┬─────────┬─────────┬─────────┬─────────┬─────────┬
-               Jan 01    Jan 11    Jan 21    Jan 31    Feb 10    Feb 20    Mar 01
+   Backend       │              ██████████████████████████████████████████████
+                 └┬────────┬─────────┬─────────┬─────────┬─────────┬─────────┬
+               Jan 01   Jan 11    Jan 21    Jan 31    Feb 10    Feb 20    Mar 01
 ```
 
 **Tasks:** `done`, `active`, `crit`, `milestone` tags, `after id` dependencies, durations in Mermaid's units (`30d`, `2w`, `3M`, `1.5h`, `45m`, `1.2s`, `406ms`)
@@ -626,7 +608,7 @@ edge or message whose target hasn't arrived yet is left out until it has.
 | `--gap N` | Space between nodes (default: 2) |
 | `--arrow-style STYLE` | Arrowheads: `pointer` (default, `► ◄ ▼ ▲`), `triangle` (`▶ ◀ ▼ ▲`) or `outline` (`▷ ◁ ▽ △`). Also `arrow_style=` in `render()`, `render_rich()`, `render_styled()` and `MermaidWidget` |
 | `--arrow-styles` | List the arrowhead styles |
-| `--inline-edge-labels` | Attach flowchart labels directly to their edges |
+| `--no-inline-edge-labels` | Put flowchart edge labels beside their lines. By default a label is written into a gap of its own line (`─yes►`), or beside it where the line has no room. Also `inline_edge_labels=False` in `render()`, `render_rich()` and `render_styled()` |
 | `--width N` | Max output width. Re-renders with smaller gap/padding, then wraps labels, if exceeded |
 | `--strict-width` | Exit with status 2 instead of a warning when the output is still wider than `--width` |
 | `--max-height ROWS` | Exit with status 2 when the output has more than `ROWS` lines (a check, not a fitting target) |
@@ -718,6 +700,8 @@ have. It adds:
   on each reply and draws its mermaid blocks in place. It only changes what you see. The
   transcript keeps the source, and if `python3` is missing or termaid fails, the hook does
   nothing and Claude Code shows the original text.
+- a `SessionStart` hook that tells Claude, in a short note at the start of each session, to write
+  diagrams as mermaid blocks and not to draw them by hand. Set `TERMAID_SESSION_HINT=off` to turn it off.
 - a `/termaid:mermaid` skill for explicit requests, such as rendering a file or the
   diagrams in a PR description.
 
@@ -810,7 +794,7 @@ actual and target widths in `details`. With `--strict-width` it is an error.
 
 ## Gallery
 
-See the [examples page](https://fasouto.github.io/termaid-web/examples.html) for rendered examples of all 18 supported diagram types.
+See the [examples page](https://termaid.com/examples.html) for rendered examples of the supported diagram types.
 
 ## Why?
 

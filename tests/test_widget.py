@@ -46,4 +46,4 @@ def test_tui_shows_brackets_literally(tmp_path: Path, monkeypatch):
     mmd = tmp_path / "t.mmd"
     mmd.write_text(SOURCE)
     assert main([str(mmd), "--tui"]) == 0
-    assert shown == [render(SOURCE).rstrip()]
+    assert shown == [render(SOURCE, padding_x=2, gap=2).rstrip()]

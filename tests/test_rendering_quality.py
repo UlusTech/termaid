@@ -384,10 +384,11 @@ class TestLayoutLeavesRoomForLabels:
     )
     def test_label_sits_on_an_arrow_across_the_flow(self, src, chain):
         """A subgraph laid out across a top-down flow got no room between
-        its boxes, so its labels went to the empty row above them."""
+        its boxes, so its labels went to the empty row above them. A
+        label beside its line needs a box with a row above the line."""
         from tests.conftest import edge_targets, find_box
 
-        out = render(src)
+        out = render(src, padding_y=2)
         lines = out.split("\n")
         for source, label, target in chain:
             s_top, s_bottom, _, s_right = find_box(lines, source)
@@ -549,7 +550,8 @@ class TestBackEdgesLeavingAndReachingOneNode:
 
 class TestEdgesKeepOffSubgraphTitles:
     """A line may cross a subgraph's title row on its way down, but never
-    run along it: `│ Long─subgraph─title │`."""
+    run along it: `│ Long─subgraph─title │`. Where a line crosses, the
+    title moves beside it, clipped if the room there is short."""
 
     @pytest.mark.parametrize(
         "src,titles",
@@ -586,9 +588,12 @@ class TestEdgesKeepOffSubgraphTitles:
         out = render(src)
         for title in titles:
             rows = [row.replace("│", " ") for row in out.splitlines()]
-            rows = [row for row in rows if f" {title} " in row]
-            assert len(rows) == 1, f"Title {title!r} is not intact:\n{out}"
-            assert rows[0].replace(title, "", 1).isspace(), f"A line runs along the {title!r} row:\n{out}"
+            rows = [row for row in rows if f" {title[:5]}" in row]
+            assert len(rows) == 1, f"Title {title!r} is not drawn once:\n{out}"
+            text = " ".join(rows[0].split())
+            assert text == title or text.endswith("…") and title.startswith(text[:-1]), (
+                f"A line runs along the {title!r} row:\n{out}"
+            )
 
 
 class TestSubgraphBorderCrossings:

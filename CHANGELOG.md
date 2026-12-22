@@ -1,8 +1,80 @@
 # Changelog
 
-## 0.15.0+ulus.1 (UlusTech fork)
+## 0.16.0 (2026-12-10)
+
+Flowcharts, state and architecture diagrams look different in this release: boxes fit their own label, are 3 rows tall, and edge labels sit in their own line. To get the look of 0.15.0 back, pass `--padding-y 2 --no-inline-edge-labels` (or `padding_y=2, inline_edge_labels=False` in Python). Most of the rest are fixes to drawings that read wrongly: lines and labels that were written over each other, subgraph boxes that crossed, and frames for class namespaces and ER subgraphs.
 
 ### Added
+- Claude Code plugin: a note at the start of each session tells Claude to write diagrams as `mermaid` blocks, not to draw them by hand, which types termaid draws (tree views for file trees among them) and to keep them narrow. Until now only the skill's description said so, and Claude sometimes drew boxes by hand, which the plugin cannot redraw. `TERMAID_SESSION_HINT=off` turns the note off
+
+### Behavior changes
+- Flowchart, state and architecture: a box is as wide as its own label needs, and never narrower than 9 columns. Boxes were stretched to the widest box of their column or layer, so a short label could sit in a very wide box
+- Flowchart, state and architecture: boxes are 3 rows tall by default. `padding_y` (`--padding-y`) now defaults to 0; pass 2 for the 5-row boxes of earlier versions. A box keeps more rows where it needs them: a label of several lines, a cylinder's lid, a double circle's inner ring, or two edges arriving on one side
+- Flowchart and state: an edge label sits in its own line (`──yes──►`) by default, so it cannot be read as the label of the edge beside it. A label that has no room there goes beside its line as before. `--no-inline-edge-labels`, or `inline_edge_labels=False`, gives the earlier placement for every label
+- Flowchart and state: an edge that goes back against the flow runs on the side where it crosses fewer edges
+- A joined emoji counts as two columns, the way current terminals (iTerm2, kitty, WezTerm, Ghostty, Windows Terminal) draw it: a family such as 👨‍👩‍👧, a skin tone after a hand or a face, and the two letters of a flag. Each part was counted on its own, so a family took six columns and the border after it sat four columns off. A terminal that draws the parts side by side now shows that row too wide instead
+- Packet: an explicit `padding_y=2` now means 2; before, 2 was read as "use the packet default"
+
+### Fixes
+- Architecture: services, junctions and groups are placed by the sides written on their edges, so `a:R -- L:b` puts `b` right of `a` and `j:B -- T:c` puts `c` under `j`. A junction is a point the lines meet at. Services joined through a junction were laid out in one row with a line looping under the middle one
+- State: concurrent regions of a composite state (`--`) are parted by a dashed line, and one region's states are no longer placed under another's
+- Flowchart: a subgraph inside another keeps to its parent when subgraphs link in a cycle, and a box that grows over a lane no longer reaches the node or box past it. Two boxes could cross, or a node sit on a box it is not in
+- Flowchart: a subgraph's title is kept whole in more cases: in LR and RL charts, and where several lines enter one node
+- Flowchart: a subgraph's title no longer hides an edge that crosses its row. The title is written beside the line, and the box widens by what the title needs to stay whole. It is clipped with `…` only where a wider box would reach a neighbour, or the drawing is being fitted to a width
+- Flowchart: a BT chart's subgraph no longer keeps three blank rows at its bottom
+- Flowchart and state: an edge between a subgraph or composite state and a node inside it is always drawn. A two-way one raised an error, and one from a subgraph nested in another vanished
+- Flowchart and state: an edge that starts or ends on a composite state or a subgraph keeps its arrowhead and is drawn level and upright. Some were drawn without an arrowhead or as a slanted run of `─`; a line re-routed at the end always leaves its box square
+- State: a composite state's link to itself is a loop beside its box, no longer drawn through the states inside it
+- State: each concurrent region's own transitions and labels stay inside it, a nested composite's dividers stay inside it, and a divider moves with the drawing when a label needs more room
+- State: a note with no clear place beside its state moves along its rows past the lines before it covers one
+- Flowchart: a line crosses a subgraph's border at one cell and no longer runs along it, where the two were drawn as one stroke
+- Flowchart: two edges between the same nodes that look different (a two-way and a thick one, say) each get a lane and keep both arrowheads. One arrowhead could land on the box's corner and be lost
+- Flowchart: labelled edges that turn into the same side of a box each keep a line of their own; the one arriving farther along turns farther out, so the lines nest. Two of them could share one vertical line
+- Flowchart and state: a label that has no place by its own line gets the few columns it needs there, so it is never written away from its edge
+- Flowchart: a loop on a box whose sides are all taken no longer closes the lane another edge needs. The edge was then drawn straight through a box
+- Flowchart and state: a label with no room in or beside its line is written on blank cells that touch the line, on two or three rows if it has to be, before it is placed anywhere else
+- Flowchart and state: an edge label is written only in its own line or on blank cells. Where it had no room it was written across other edges' lines and arrowheads, and read as their label
+- Flowchart and state: a loop takes a side of its box that no other edge needs, and no other edge runs through it. Next to an edge going back from the same node the loop vanished or merged with that edge
+- Flowchart: edges arriving on the left or right side of a box take slots in the order of where they come from, so a yes/no merge in an LR chart no longer crosses itself
+- Flowchart: labelled edges between the same two nodes each get a lane wide enough for their label
+- Flowchart: a chart with labelled edges into one node is laid out and routed once. It was done twice, which doubled the time of large LR charts
+- Flowchart and state: a node's link to itself is drawn as a loop of its own beside its box, with its label in the loop. The label was written over the box's border, and two loops on one node were drawn as one
+- Flowchart: labelled edges, or edges of different styles, into one node each arrive with their own arrowhead; the node is widened when its side has no room. Four labelled edges showed three arrowheads
+- Flowchart: an edge between a subgraph and one of its own nodes is a short arrow between the subgraph's border and the node. It was drawn through the node
+- Flowchart: the same unlabelled edge written several times between two nodes is drawn once, however many times it is written. Three were drawn as three lines and five as one
+- Flowchart and state: a box beside a taller shape, such as a cylinder, stays three rows tall and its edges leave from its label's row
+- Flowchart: `\n` in an edge label breaks the line, as it does in a node label
+- Flowchart: a subroutine or double-circle box is never narrower than its label and its inner border, so `--padding-x 0` no longer cuts the label
+- Flowchart: bold and italic in a Markdown label are kept when the node is used before the line that declares it
+- `--ascii`: where two lines branch or cross, the cell is `+`. It was `-`, which cut the vertical line
+- Flowchart: LR drawings with nested subgraphs no longer leave blank rows between the subgraph borders
+- `render()` no longer raises on a number of more than 4,300 digits (a block's `columns`, a `linkStyle` index, a packet bit) or on a diagram nested too deep to walk (about 1,000 levels of mindmap, treemap, block or subgraph): the first is cut to 400 digits, and the second draws nothing
+- `--json` input: a large or small number is written without an exponent, which pie and treemap did not read (`1e22` drew as 1); a tabular value of `inf`, `nan` or `1_0` is not a number; a line break in a name no longer starts a new line of the diagram; mindmap names keep their brackets; an edge between nodes named `0` and `1` is drawn
+- A joiner joins only emoji into one glyph. Two CJK letters with a joiner between them, or a plain letter after one, keep their own cells, and a letter followed by a stray variation selector is one column
+- Tree view: a branch with no name after it (`├── `) no longer raises
+- CLI: a parser's warnings are printed on stderr, as text or with `--diagnostics-format json`, and the drawing is still printed. They were recorded and never shown: a dropped packet field, a line that is not understood, a quadrant point outside 0..1
+- gitGraph: a `merge` of an unknown branch or of the current branch adds no commit and gives a warning, and the frontmatter `config: gitGraph: mainBranchName` is read
+- Quadrant: a point outside 0..1 is drawn at the edge with a warning. A negative one was dropped
+- Block: a label with `<` or `>` in it (`a["x < y"]`) is kept whole, and a link from a block with a quoted label is drawn. A `space` no longer shares an id with another, which could make a block inside a group vanish
+- Gantt: a task written with one date ends on that date and starts when the task before it ends, and `after` reads an id with a dash in it (`after task-one`). Neither task was drawn
+- Sequence: a note over one participant that is wider than the gaps beside it widens those gaps, and no longer covers the neighbouring lifelines
+- `--json` input: a value that is not a number keeps its place as 0, a comma in a category no longer splits it, a quote in a label no longer drops the slice, and flowchart names and labels are quoted, so `-->` or `|` in one is text
+- `render_rich` and `render_styled`: `style` and `classDef` colours apply as written. A colour name such as `red` gave an invalid style; `stroke` was dropped; a fill coloured only the border; a theme's background hid a fill; a `style` on a subgraph did nothing
+- `--markdown`: a byte order mark at the start of the file no longer hides a fence on the first line
+- `partial=True`: a source that starts with frontmatter, a directive or a comment is read as its real diagram type
+- Claude Code hook: a line with no line break is held up to 8,192 characters, like a block, and shown as written past that
+- Treemap: a value too large to be a number is left out with a warning. It raised from `render()`
+- Class: a namespace always gets its frame, a namespace inside another is drawn inside it, and `A.B.C` is three nested namespaces. A frame was skipped when another class sat among its classes, nested frames were drawn apart, and a link lost its arrowhead where it crossed a frame
+- ER: a `subgraph` is drawn as a titled frame around its entities, nested ones inside their parent, and a relationship may name a subgraph. A `direction` inside a subgraph is ignored with a warning; it used to turn the whole diagram
+- ER: Markdown marks in a quoted name or label are dropped (`"This **is** _Markdown_"`), and an underscore inside a word such as `LINE_ITEM` is kept
+- ER: a relationship written with words (`A one or more--zero or more B : x`, `A only one to zero or more B : x`) is read, a name may hold dots and dashes (`a-b`, `c.d`), and a relationship with no `: label` is drawn without one
+- Class: a class name may hold dots and dashes (`A-B <|-- C`, `X.Y --> C`). An `o` counts as an end mark only when no letter follows it, so `Boo--oBar` links `Boo` and a class named `oBar`; it was read as an aggregation to `Bar`
+- ER: a relationship is read with every cardinality mark on either side (`o|`, `|{` and the others), with `--` or `..`, with or without blanks around it. `A||--o{B : x` and `A o|--|| B : x` drew nothing. A quoted entity name keeps its attributes, and `NAME:::class` and `subgraph` lines no longer break the diagram
+- Class: a generic on either side of a relationship is read, so `Foo~T~ <|-- Bar` draws `Foo<T>` above `Bar`. It drew nothing
+- Class: a lollipop interface, `E ()-- F`, is drawn as a line ending in `○`. `class Animal:::cls` is read as the class `Animal`, with or without a body; the class was dropped
+- Class: a namespace written with a label, `namespace Auth["Authentication Service"]`, keeps its frame
+- Class and ER: two links whose ends meet at one column no longer share a stretch of line
+
 - Spacing can be set per diagram with a `%% termaid: padding-x=2 padding-x=4 gap=4` comment, and for every diagram with the `TERMAID_PADDING_X`, `TERMAID_PADDING_Y` and `TERMAID_GAP` environment variables. A diagram's comment overrides the flags, which override the environment. The Claude Code hook reads both
 
 ### Behavior changes
