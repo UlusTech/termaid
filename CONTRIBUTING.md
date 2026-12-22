@@ -35,6 +35,7 @@ src/termaid/
   output/              # Rich colors, styled JSON, Textual widget
   diagnostics.py       # Errors and warnings as text or JSON
   claude_hook.py       # termaid --claude-hook for Claude Code
+  mermaid_js/          # Mermaid's own renderer: when it draws, and its generated bundle
 tests/
   fixtures/flowcharts/ # Flowchart .mmd inputs; expected .txt in fixtures/expected/
   fixtures/<type>/     # Other types; expected .txt in fixtures/expected/<type>/
@@ -67,6 +68,18 @@ There are two rendering paths:
 3. Add renderer in `src/termaid/renderer/shapes/__init__.py`
 4. Register in `SHAPE_RENDERERS` dict
 5. Add tests in `tests/test_shapes.py`
+
+## Updating Mermaid
+
+`src/termaid/mermaid_js/mermaid.mjs` is generated; nobody edits it by hand. To move to another
+Mermaid version, change it in `scripts/mermaid_js/package.json`, then:
+
+```bash
+cd scripts/mermaid_js && npm install --ignore-scripts && npm run build
+```
+
+Run the tests after. They draw every example in `claude-plugin/skills/mermaid/types.md`, where a new
+diagram type gets its example.
 
 ## The Claude Code plugin
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0+ulus.1 (UlusTech fork)
+
+### Added
+- Every Mermaid 13 diagram type draws in the command line tool and the Claude Code hook. Mermaid's own text renderer is bundled, and run with Node.js 20 or later for the types termaid does not draw, for a diagram termaid cannot fit in the width, and for one with a line it reports it cannot read or syntax it is known to misread. `TERMAID_ENGINE`, or `%% termaid: engine=mermaid` in a diagram, picks the renderer
+- A C4 diagram that is too wide is stacked, and a sideways flowchart or swimlane is turned downwards
+- A syntax error names its line and column when termaid draws nothing
+- Claude Code plugin: the skill has a working example of each less common type, and the session note names them all
+
 ## 0.16.0 (2026-12-10)
 
 Flowcharts, state and architecture diagrams look different in this release: boxes fit their own label, are 3 rows tall, and edge labels sit in their own line. To get the look of 0.15.0 back, pass `--padding-y 2 --no-inline-edge-labels` (or `padding_y=2, inline_edge_labels=False` in Python). Most of the rest are fixes to drawings that read wrongly: lines and labels that were written over each other, subgraph boxes that crossed, and frames for class namespaces and ER subgraphs.
@@ -75,7 +83,10 @@ Flowcharts, state and architecture diagrams look different in this release: boxe
 - Class: a namespace written with a label, `namespace Auth["Authentication Service"]`, keeps its frame
 - Class and ER: two links whose ends meet at one column no longer share a stretch of line
 
-- Spacing can be set per diagram with a `%% termaid: padding-x=2 padding-x=4 gap=4` comment, and for every diagram with the `TERMAID_PADDING_X`, `TERMAID_PADDING_Y` and `TERMAID_GAP` environment variables. A diagram's comment overrides the flags, which override the environment. The Claude Code hook reads both
+## 0.15.0+ulus.1 (UlusTech fork)
+
+### Added
+- Spacing can be set per diagram with a `%% termaid: padding-x=4 gap=4` comment, and for every diagram with the `TERMAID_PADDING_X`, `TERMAID_PADDING_Y` and `TERMAID_GAP` environment variables. A diagram's comment overrides the flags, which override the environment. The Claude Code hook reads both
 
 ### Behavior changes
 - The command line tool and the Claude Code hook draw compact by default: `padding-x` 2, `padding-y` 0, `gap` 2, where they were 4, 2 and 4. The Python API keeps the old defaults

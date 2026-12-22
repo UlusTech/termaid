@@ -5,6 +5,7 @@ __pycache__/
 dist/
 build/
 .venv/
+node_modules/
 .pytest_cache/
 # Scratch diagram files in root
 /*.mmd

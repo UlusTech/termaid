@@ -1,0 +1,15 @@
+{
+  "name": "termaid-mermaid-js",
+  "private": true,
+  "type": "module",
+  "description": "Bundles Mermaid's text renderer into src/termaid/mermaid_js/mermaid.mjs",
+  "scripts": {
+    "build": "esbuild entry.mjs --bundle --minify --platform=node --target=node20 --format=esm --legal-comments=none --outfile=../../src/termaid/mermaid_js/mermaid.mjs && node licenses.mjs"
+  },
+  "dependencies": {
+    "mermaid": "13.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

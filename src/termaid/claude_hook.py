@@ -215,11 +215,13 @@ class StreamRenderer:
     def _draw(self, diagram: Diagram, deadline: float) -> list[str] | None:
         """Render one diagram before ``deadline``, or None when it cannot be drawn."""
         from . import _layout_width, render
-        from .spacing import resolve
+        from .mermaid_js import redraw
+        from .spacing import engine, resolve
 
         indent = diagram.indent
         source = "\n".join(unfence(raw, indent).rstrip("\r") for raw in diagram.held[1:-1])
         try:
+            chosen = engine(source)
             spacing, source, _ = resolve(source, self.spacing)
         except Exception:
             return None
@@ -242,14 +244,23 @@ class StreamRenderer:
                     draw, draw(), width, gap=spacing["gap"], padding_x=spacing["padding_x"], measure=measure,
                 ))
             except Exception:
-                pass
+                result.append("")
+            try:
+                better = redraw(
+                    source, result[0], width, engine=chosen, use_ascii=self.use_ascii,
+                    seconds=deadline - time.monotonic() - 0.1,
+                )
+            except Exception:
+                better = None
+            if better is not None:
+                result.append(better)
 
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
         worker.join(deadline - time.monotonic())
         if not result:
             return None
-        text = result[0]
+        text = result[-1]
         # A drawing wider than the pane wraps into a garble; the source reads better.
         if not text.strip() or (known and max_line_width(text) > width):
             return None

@@ -18,6 +18,7 @@ COPIES = [
     ("claude-plugin/hooks/session-start.md", "hooks/session-start.md"),
     ("claude-plugin/scripts/termaid.py", "scripts/termaid.py"),
     ("claude-plugin/skills/mermaid/SKILL.md", "skills/mermaid/SKILL.md"),
+    ("claude-plugin/skills/mermaid/types.md", "skills/mermaid/types.md"),
     ("claude-plugin/README.md", "README.md"),
     ("LICENSE", "LICENSE"),
     ("src/termaid", "lib/termaid"),

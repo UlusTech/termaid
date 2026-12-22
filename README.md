@@ -9,16 +9,16 @@
 **[Try it online at termaid.com](https://termaid.com)**
 
 > **UlusTech fork.** This is [fasouto/termaid](https://github.com/fasouto/termaid) with compact
-> drawings by default and spacing you can set per diagram, from the environment or by flag. See
-> [Spacing](#spacing). Install the Claude Code plugin with
+> drawings by default, spacing you can set per diagram ([Spacing](#spacing)), and every other
+> Mermaid 13 type drawn by [Mermaid's own renderer](#mermaids-own-renderer). Install the Claude Code plugin with
 > `/plugin marketplace add UlusTech/termaid` and `/plugin install termaid@termaid`, and the
 > command line tool with `uv tool install git+https://github.com/UlusTech/termaid`.
 
 ## Features
 
 - **Draws the Mermaid diagrams in Claude Code's replies as they stream** ([setup](#claude-code-plugin)). It also draws the Mermaid blocks in Markdown files
-- 19 diagram types: flowcharts, sequence, class, ER, state, block, git, gantt, architecture, pie, treemap, tree view, mindmap, timeline, kanban, quadrant, XY chart, user journey, and packet
-- No dependencies. The core is pure Python
+- Every Mermaid 13 diagram type. termaid draws 19 itself: flowcharts, sequence, class, ER, state, block, git, gantt, architecture, pie, treemap, tree view, mindmap, timeline, kanban, quadrant, XY chart, user journey, and packet. [Mermaid's own renderer](#mermaids-own-renderer) draws the rest: C4, swimlanes, use cases, sankey, radar, venn, requirement, ishikawa, cynefin, event modeling, Wardley maps, JSON, YAML, railroad, ZenUML and agentflow
+- No dependencies to install. The core is pure Python; Mermaid's renderer is bundled and needs Node.js 20 or later
 - Fits the terminal width: it tightens spacing first, then wraps labels at word boundaries
 - Colored output with Rich and a TUI widget for Textual, as optional extras, with 11 themes
 - `--ascii` for terminals without box-drawing characters
@@ -745,7 +745,31 @@ Mermaid reads `%%` lines as comments, so the diagram still draws everywhere else
 environment values are whole numbers from 0 to 16; an odd `padding-y` sets the label off
 center. A bad value is skipped, with a warning on the command line.
 Fitting to the terminal width still narrows the gap and padding when a diagram does not fit.
-The Python API (`render()` and the rest) keeps the original defaults of 4, 2 and 4.
+The Python API (`render()` and the rest) keeps the original defaults of 4, 0 and 4.
+
+## Mermaid's own renderer
+
+Mermaid 13 can draw text itself. termaid bundles it as one file and runs it with `node`, with no
+browser, install or network access. In the command line tool and the Claude Code hook it draws a diagram
+when termaid
+
+- does not know the type;
+- cannot fit it in the width;
+- warns about a line it cannot read, or the diagram uses syntax it is known to misread, such as an
+  [embedded diagram](https://mermaid.js.org/syntax/embedded-diagrams.html) or a collapsed subgraph.
+
+termaid's drawing stays when Mermaid's would not fit either. A C4 diagram that is too wide is also
+tried stacked, and a sideways flowchart or swimlane is turned downwards.
+
+To choose yourself, set `TERMAID_ENGINE` or add a comment to one diagram:
+
+```
+%% termaid: engine=mermaid
+```
+
+`auto` is the default, `mermaid` prefers Mermaid for everything, and `termaid` never asks it.
+Without Node.js, termaid draws its own types as before and shows the others as source. The Python
+API draws termaid's own types only.
 
 ## Editor and tool integration
 
